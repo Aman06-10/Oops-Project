@@ -1,0 +1,115 @@
+=====================================================================
+  ERL-HUB: Post-Earthquake Multi-Agency Emergency Relief Logistics
+=====================================================================
+
+--- [Unit I/II] Step 1: Seed Depot Loading, += Restock, -= Deduction ---
+Restocked North-Kathmandu-Hub with 25 TraumaMedicine units via operator+=.
+Deducted 20 RationKit units from North-Kathmandu-Hub via operator-=.
+Depot[North-Kathmandu-Hub @ (27.7172, 85.324)] totalMass=1522.5 kg
+  - TraumaMedicine: 65 units (97.5 kg, triage=Critical)
+  - WaterTank: 39 units (975 kg, triage=Critical)
+  - RationKit: 100 units (450 kg, triage=Urgent)
+Depot[South-Patan-Hub @ (27.6644, 85.3188)] totalMass=955 kg
+  - RationKit: 90 units (405 kg, triage=Routine)
+  - ThermalBlanket: 250 units (450 kg, triage=Urgent)
+  - TraumaMedicine: 80 units (100 kg, triage=Critical)
+
+--- [Unit I] Step 2: Overloaded Allocation, Call/Return by Ref, Friend ---
+allocate(VolumeMission{2.0 m3, 150 kg}) -> 33 RationKit units
+allocate(TriageMission{Critical, 8})    -> 32 TraumaMedicine units
+allocate(explicit int = 5)              -> 0 WaterTank units
+Return-by-ref + call-by-ref restock + IncidentCommander::forceTriage -> 43 units, triage=Critical
+
+--- [Unit III] Step 3: Fleet Registration & Operational Count ---
+Registered 5 polymorphic vehicles (incl. diamond AmphibiousMedicalUnit).
+TransportVehicle::operationalCount() = 5
+
+--- [Unit IV] Step 4: PriorityDispatchQueue (UrgentMedicalFirst) ---
+Queued 6 requests; total estimated mass = 314.5 kg; heaviest = REQ-03; first Critical = REQ-02
+Pop order (UrgentMedicalFirst):
+  REQ-06 | triage=Critical | casualties=40  | t=260 | need=TraumaMedicine x20
+  REQ-04 | triage=Critical | casualties=18  | t=120 | need=TraumaMedicine x12
+  REQ-02 | triage=Critical | casualties=18  | t=220 | need=TraumaMedicine x15
+  REQ-03 | triage=Urgent   | casualties=30  | t=150 | need=WaterTank x4
+  REQ-05 | triage=Urgent   | casualties=12  | t=110 | need=ThermalBlanket x30
+  REQ-01 | triage=Routine  | casualties=25  | t=100 | need=RationKit x20
+
+--- [Unit III] Step 5: Polymorphic Corridor Evaluation ---
+Corridor CORR-ROAD-E (Road, damage=0.1, collapsed=no):
+  TRK-01   (GroundConvoy         ) -> FEASIBLE | Ground corridor passable
+  HELI-01  (MedicalHelicopter    ) -> FEASIBLE | Aerial flight clears surface damage
+  QUAD-01  (SARQuadcopter        ) -> FEASIBLE | Aerial flight clears surface damage
+  BOAT-01  (AmphibiousCraft      ) -> BLOCKED  | AmphibiousCraft requires Water terrain
+  AMU-01   (AmphibiousMedicalUnit) -> FEASIBLE | AmphibiousMedicalUnit (ground mode): Ground corridor passable
+Corridor CORR-RUBBLE-N (Rubble, damage=0.9, collapsed=yes):
+  TRK-01   (GroundConvoy         ) -> BLOCKED  | Damaged corridor 'CORR-RUBBLE-N' unusable (damage=0.9)
+  HELI-01  (MedicalHelicopter    ) -> FEASIBLE | Aerial flight clears surface damage
+  QUAD-01  (SARQuadcopter        ) -> FEASIBLE | Aerial flight clears surface damage
+  BOAT-01  (AmphibiousCraft      ) -> BLOCKED  | AmphibiousCraft requires Water terrain
+  AMU-01   (AmphibiousMedicalUnit) -> BLOCKED  | Damaged corridor 'CORR-RUBBLE-N' unusable (damage=0.9)
+Corridor CORR-FLOOD-S (Water, damage=0.2, collapsed=no):
+  TRK-01   (GroundConvoy         ) -> BLOCKED  | Terrain infeasible for GroundConvoy
+  HELI-01  (MedicalHelicopter    ) -> FEASIBLE | Aerial flight clears surface damage
+  QUAD-01  (SARQuadcopter        ) -> FEASIBLE | Aerial flight clears surface damage
+  BOAT-01  (AmphibiousCraft      ) -> FEASIBLE | Water corridor navigable
+  AMU-01   (AmphibiousMedicalUnit) -> FEASIBLE | AmphibiousMedicalUnit (water mode): Water corridor navigable
+
+--- [Unit IV] Step 6: Exception Handling & Operational Recovery ---
+Attempting GroundConvoy TRK-01 on collapsed rubble corridor...
+  [CAUGHT DamagedCorridorException] Damaged corridor 'CORR-RUBBLE-N' unusable (damage=0.9)
+  Rerouting highest-priority request via AerialTransport...
+  Rerouted and dispatched HELI-01 (MedicalHelicopter).
+Loading 1750 kg WaterTank onto TRK-01 (limit 1500 kg)...
+  [CAUGHT CargoOverweightException] Cargo overweight: attempted 1750 kg exceeds limit 1500 kg
+  IncidentCommander CMD-NEPAL-01 overrode payload limit to 2000.0 kg. Retrying load...
+  Load succeeded: TRK-01 now carrying 1750.0 kg.
+Attempting TRK-RESERVE (2.0 L fuel) on long corridor...
+[dtor] ~GroundConvoy(TRK-RESERVE)
+[dtor] ~ReliefVehicle(TRK-RESERVE)
+  [CAUGHT FuelDepletionException] Fuel depletion: requires 88.985 L, available 2 L
+Attempting to deduct 9999 TraumaMedicine units from South-Patan-Hub...
+  [CAUGHT InventoryShortageException] Inventory shortage for TraumaMedicine: requested 9999, available 80
+
+--- [Unit II] Step 7: Deep Copy Verification & operator== ---
+Copy equals original initially? YES
+After unloading ARC-01 from copy: copy.count()=1, original.count()=2, copy == original? NO
+
+--- [Unit IV] Step 8: Atomic Binary Persistence & Verification ---
+Saved and verified 3 transit records (MATCH) and 3 audit records (MATCH).
+
+--- [Unit IV] Step 9: Tabular Manifests & Dispatched Tonnage ---
+Tabular Manifest for TRK-01 (loaded 1750.0 / 2000.0 kg, utilisation 87.5%):
++--------------+-------+-----------------+--------+------------+----------+
+| MANIFEST_ID  | BATCH | SUPPLY_TYPE     | QTY    | MASS(KG)   | TRIAGE   |
++--------------+-------+-----------------+--------+------------+----------+
+| WATER-HVY    | 550   | WaterTank       | 70     | 1750.0     | Urgent   |
++--------------+-------+-----------------+--------+------------+----------+
+Tabular Manifest for AMU-01 (loaded 45.0 / 1200.0 kg, utilisation 3.8%):
++--------------+-------+-----------------+--------+------------+----------+
+| MANIFEST_ID  | BATCH | SUPPLY_TYPE     | QTY    | MASS(KG)   | TRIAGE   |
++--------------+-------+-----------------+--------+------------+----------+
+| AMU-MED      | 601   | TraumaMedicine  | 30     | 45.0       | Critical |
++--------------+-------+-----------------+--------+------------+----------+
+Tabular Manifest for TRK-ARCHIVE (loaded 288.0 / 1500.0 kg, utilisation 19.2%):
++--------------+-------+-----------------+--------+------------+----------+
+| MANIFEST_ID  | BATCH | SUPPLY_TYPE     | QTY    | MASS(KG)   | TRIAGE   |
++--------------+-------+-----------------+--------+------------+----------+
+| ARC-01       | 701   | RationKit       | 40     | 180.0      | Routine  |
+| ARC-02       | 702   | ThermalBlanket  | 60     | 108.0      | Urgent   |
++--------------+-------+-----------------+--------+------------+----------+
+TransportVehicle::totalDispatchedTonnes() = 1.825 tonnes
+
+--- [Unit III] Step 10: Fleet Destruction & Virtual Destructor Trace ---
+[dtor] ~GroundConvoy(TRK-01)
+[dtor] ~ReliefVehicle(TRK-01)
+[dtor] ~AerialTransport(HELI-01)
+[dtor] ~ReliefVehicle(HELI-01)
+[dtor] ~AerialTransport(QUAD-01)
+[dtor] ~ReliefVehicle(QUAD-01)
+[dtor] ~AmphibiousCraft(BOAT-01)
+[dtor] ~ReliefVehicle(BOAT-01)
+[dtor] ~AmphibiousMedicalUnit(AMU-01)
+[dtor] ~AmphibiousCraft(AMU-01)
+[dtor] ~GroundConvoy(AMU-01)
+[dtor] ~ReliefVehicle(AMU-01)
+Post-cleanup TransportVehicle::operationalCount() = 0

@@ -1,0 +1,23 @@
+# Build directories
+build/
+build_std11/
+build_std14/
+build_std17/
+build_make/
+build_debug/
+build_valgrind/
+
+# Compiled object files and binaries
+*.o
+*.a
+*.so
+*.out
+
+# Runtime persistence artifacts
+data/*.bin
+data/*.tmp
+
+# IDE / OS metadata
+.vscode/
+.idea/
+.DS_Store

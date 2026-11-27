@@ -1,0 +1,255 @@
+@startuml ERL_HUB_Class_Diagram
+title ERL-HUB: Post-Earthquake Multi-Agency Emergency Relief Logistics Hub
+
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+
+package "ReliefOps (Core)" {
+    enum SupplyType {
+        RationKit
+        TraumaMedicine
+        WaterTank
+        ThermalBlanket
+    }
+    enum TriageLevel {
+        Routine
+        Urgent
+        Critical
+    }
+    enum Terrain {
+        Road
+        Rubble
+        Water
+        Air
+    }
+    class GeoPoint {
+        +double lat
+        +double lon
+    }
+    class EnumHash {
+        +operator()(EnumT) : size_t
+    }
+    class IncidentCommander {
+        -string callsign_
+        +forceTriage(ReliefCargo&, TriageLevel)
+        +overridePayloadLimit(TransportVehicle&, double)
+        +requisition(DistributionDepot&, SupplyType, int)
+    }
+}
+
+package "ReliefOps::Exceptions" {
+    class "std::runtime_error" as RuntimeError
+    class ReliefOpsException
+    class CargoOverweightException {
+        -double attemptedKg_
+        -double limitKg_
+    }
+    class FuelDepletionException {
+        -double requiredL_
+        -double availableL_
+    }
+    class DamagedCorridorException {
+        -string corridorId_
+        -double damageLevel_
+    }
+    class InventoryShortageException {
+        -SupplyType type_
+        -int requested_
+        -int available_
+    }
+    class PersistenceException {
+        -string path_
+        -string reason_
+    }
+
+    RuntimeError <|-- ReliefOpsException
+    ReliefOpsException <|-- CargoOverweightException
+    ReliefOpsException <|-- FuelDepletionException
+    ReliefOpsException <|-- DamagedCorridorException
+    ReliefOpsException <|-- InventoryShortageException
+    ReliefOpsException <|-- PersistenceException
+}
+
+package "ReliefOps::Inventory" {
+    class ReliefCargo {
+        -string manifestId_
+        -int batchNo_
+        -SupplyType type_
+        -int quantity_
+        -double unitMassKg_
+        -TriageLevel triage_
+        +quantity() : int&
+        +totalMassKg() : double
+        +operator==(ReliefCargo) : bool
+    }
+    class DistributionDepot {
+        -string name_
+        -GeoPoint location_
+        -unordered_map<SupplyType, ReliefCargo, EnumHash> stock_
+        +stockOf(SupplyType) : ReliefCargo&
+        +operator+=(ReliefCargo) : DistributionDepot&
+        +operator-=(ReliefCargo) : DistributionDepot&
+    }
+    class SupplyAllocator {
+        +allocate(DistributionDepot&, SupplyType, VolumeMission) : int
+        +allocate(DistributionDepot&, SupplyType, TriageMission) : int
+        +allocate(DistributionDepot&, SupplyType, int) : int
+        +restock(ReliefCargo&, int) : void
+    }
+
+    DistributionDepot *-- "0..*" ReliefCargo
+    SupplyAllocator ..> DistributionDepot
+    IncidentCommander ..> ReliefCargo : <<friend>>
+    IncidentCommander ..> DistributionDepot : <<friend>>
+}
+
+package "ReliefOps::Logistics" {
+    class TransportVehicle {
+        -string id_
+        -ReliefCargo* manifest_
+        -size_t capacity_
+        -size_t count_
+        -double maxPayloadKg_
+        -double loadedKg_
+        {static} -int s_operational
+        {static} -double s_dispatchedTonnes
+        +operator+=(ReliefCargo) : TransportVehicle&
+        +operator-=(ReliefCargo) : TransportVehicle&
+        +operator==(TransportVehicle) : bool
+        {static} +operationalCount() : int
+        {static} +totalDispatchedTonnes() : double
+    }
+    class Corridor {
+        -string id_
+        -GeoPoint from_
+        -GeoPoint to_
+        -Terrain terrain_
+        -double damageLevel_
+        -bool collapsed_
+        +lengthKm() : double
+    }
+    class GPSBeacon {
+        -GeoPoint position_
+        -double signalStrength_
+        +update(GeoPoint, double)
+        +distanceTo(GeoPoint) : double
+    }
+    class EmergencyLifeSupportUnit {
+        -double oxygenLitres_
+        -int patientSlots_
+        +isOperational() : bool
+        +consume(double)
+    }
+
+    abstract class ReliefVehicle {
+        #GPSBeacon beacon_
+        #EmergencyLifeSupportUnit lifeSupport_
+        #double fuelLitres_
+        +evaluateRoute(Corridor) : RouteEvaluation
+        +fuelBurnPerKm() : double
+        +kind() : string
+        +dispatch(Corridor)
+    }
+    class AerialTransport {
+        -AerialSubtype subtype_
+        -double maxRangeKm_
+        +evaluateRoute(Corridor) : RouteEvaluation
+    }
+    class GroundConvoy {
+        +evaluateRoute(Corridor) : RouteEvaluation
+    }
+    class AmphibiousCraft {
+        +evaluateRoute(Corridor) : RouteEvaluation
+    }
+    class AmphibiousMedicalUnit <<final>> {
+        +evaluateRoute(Corridor) : RouteEvaluation
+    }
+    class DispatchCoordinator {
+        -vector<ReliefVehicle*> fleet_
+        -vector<DistributionDepot*> depots_
+        +registerVehicle(ReliefVehicle*)
+        +evaluateAll(Corridor) : vector<VehicleEvaluationEntry>
+        +assignNext(QueueT&, Corridor) : ReliefVehicle*
+    }
+
+    TransportVehicle <|-- ReliefVehicle
+    ReliefVehicle *-- GPSBeacon
+    ReliefVehicle *-- EmergencyLifeSupportUnit
+    ReliefVehicle <|.. AerialTransport : <<virtual>>
+    ReliefVehicle <|.. GroundConvoy : <<virtual>>
+    ReliefVehicle <|.. AmphibiousCraft : <<virtual>>
+    GroundConvoy <|-- AmphibiousMedicalUnit
+    AmphibiousCraft <|-- AmphibiousMedicalUnit
+    DispatchCoordinator o-- "0..*" ReliefVehicle : owns raw ptrs
+    DispatchCoordinator o-- "0..*" DistributionDepot : links
+    TransportVehicle o-- "0..*" ReliefCargo : dynamic array
+    IncidentCommander ..> TransportVehicle : <<friend>>
+}
+
+package "ReliefOps::Dispatch" {
+    class DispatchRequest {
+        +string id
+        +TriageLevel triage
+        +int casualties
+        +uint32_t requestedAt
+        +GeoPoint location
+        +SupplyType need
+        +int units
+    }
+    class "PriorityDispatchQueue<T, Compare>" as PriorityDispatchQueue {
+        -vector<T> heap_
+        -Compare comp_
+        +push(T)
+        +pop()
+        +top() : const T&
+    }
+    class UrgentMedicalFirst {
+        +operator()(DispatchRequest, DispatchRequest) : bool
+    }
+    class HeaviestPayloadFirst {
+        +operator()(a, b) : bool
+    }
+
+    PriorityDispatchQueue o-- DispatchRequest
+    DispatchCoordinator ..> PriorityDispatchQueue
+}
+
+package "ReliefOps::Persistence" {
+    class FileHeader {
+        +char magic[4]
+        +uint32_t version
+        +uint32_t count
+        +uint32_t checksum
+    }
+    class TransitRecord
+    class AuditRecord
+    class AuditStore {
+        -string path_
+        +saveAtomic(vector<AuditRecord>)
+        +load() : vector<AuditRecord>
+    }
+    class TransitStore {
+        -string path_
+        +saveAtomic(vector<TransitRecord>)
+        +load() : vector<TransitRecord>
+    }
+
+    AuditStore ..> FileHeader
+    AuditStore ..> AuditRecord
+    TransitStore ..> FileHeader
+    TransitStore ..> TransitRecord
+}
+
+package "ReliefOps::IO" {
+    class ColWidth {
+        +int width
+    }
+    class Manipulators <<utility>> {
+        +rule(ostream&)
+        +manifestHeader(ostream&)
+        +col(int) : ColWidth
+    }
+    Manipulators ..> ColWidth
+}
+
+@enduml
